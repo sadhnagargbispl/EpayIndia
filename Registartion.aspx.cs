@@ -2054,8 +2054,15 @@ public partial class Registration : System.Web.UI.Page
         litAadhaarFootNote.Text = aadhaarDone
             ? "This Aadhaar is already verified. <b>Next</b> moves on without another verification. "
             + "Use <b>Change Aadhaar</b> only if you need to verify a different number."
-            : "<b>Skip</b> requires nothing at all. <b>Continue</b> needs your Aadhaar "
-            + "verified with DigiLocker first.";
+            //: "<b>Skip</b> requires nothing at all. <b>Continue</b> needs your Aadhaar "
+            //+ "verified with DigiLocker first.";
+            : "Aadhaar &amp; Address KYC (with document upload) is completed after login. "
+            + "Press <b>Continue</b> or <b>Skip</b> to move on.";
+
+        // ===== DIGILOCKER / AADHAAR OTP API BAND =====
+        // Registration me Aadhaar verify nahi hota; login ke baad Address KYC me hota hai.
+        btnSendOtpReg.Visible = false;
+        divAadhaarOtp.Visible = false;
     }
 
     /// <summary>
@@ -2839,6 +2846,11 @@ public partial class Registration : System.Web.UI.Page
 
     protected void btnSendOtpReg_Click(object sender, EventArgs e)
     {
+        // ===== AADHAAR OTP API BAND ===== (wapas chalana ho to ye return hatao)
+        AadhaarMsg("Aadhaar verification is done after login in Address KYC. Please press Continue.", false);
+        ShowStep(3);
+        return;
+
         // With a verified PAN, the PAN-linked number from Session wins over
         // anything the browser posts.
         string aadhaar = LockedAadhaar ?? SandboxAadhaarVerify.Clean(txtAadhaarNo.Text);
@@ -2929,6 +2941,11 @@ public partial class Registration : System.Web.UI.Page
 
     protected void btnVerifyOtpReg_Click(object sender, EventArgs e)
     {
+        // ===== AADHAAR OTP API BAND ===== (wapas chalana ho to ye return hatao)
+        AadhaarMsg("Aadhaar verification is done after login in Address KYC. Please press Continue.", false);
+        ShowStep(3);
+        return;
+
         string aadhaar = Session[SessAadhaarNo] == null ? "" : Session[SessAadhaarNo].ToString();
 
         try
@@ -3158,8 +3175,11 @@ public partial class Registration : System.Web.UI.Page
         {
             if (!IsAadhaarStepVerified)
             {
-                Alert("Please verify your Aadhaar with DigiLocker before continuing, or press Skip.");
-                ShowStep(3);
+                //Alert("Please verify your Aadhaar with DigiLocker before continuing, or press Skip.");
+                //ShowStep(3);
+                // DigiLocker API band hai: bina verify ke Continue = Skip
+                // (Aadhaar/address KYC login ke baad Address KYC page par).
+                btnAadhaarSkip_Click(sender, e);
                 return;
             }
 
@@ -3400,6 +3420,12 @@ public partial class Registration : System.Web.UI.Page
     /// <summary>Step 3: DigiLocker session banao, form ka snapshot rakho, DigiLocker par bhejo.</summary>
     protected void btnDigiLockerReg_Click(object sender, EventArgs e)
     {
+        // ===== DIGILOCKER API BAND ===== (wapas chalana ho to ye return hatao)
+        // Registration me Aadhaar verify nahi; login ke baad Address KYC (upload ke saath).
+        AadhaarMsg("Aadhaar verification is done after login in Address KYC. Please press Continue.", false);
+        ShowStep(3);
+        return;
+
         // PAN verified ho to PAN-linked Aadhaar hi; browser ka number nahi.
         string aadhaar = LockedAadhaar ?? SandboxAadhaarVerify.Clean(txtAadhaarNo.Text);
 

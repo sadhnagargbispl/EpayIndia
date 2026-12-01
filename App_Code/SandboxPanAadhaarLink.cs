@@ -49,29 +49,34 @@ public static class SandboxPanAadhaarLink
             return result;
         }
 
-        if (SandboxAuth.SimulateMode)
-            return Simulate(pan, aadhaar);
+        // ===== PAN-AADHAAR LINK API BAND (manual KYC) =====
+        // Live Sandbox call comment kiya hai; bina API ke "linked" result banta hai.
+        // Wapas API chalani ho to neeche wala block uncomment karo aur ye return hatao.
+        return Simulate(pan, aadhaar);
 
-        try
-        {
-            result = Execute(pan, aadhaar, false);
+        //if (SandboxAuth.SimulateMode)
+        //    return Simulate(pan, aadhaar);
 
-            // 401 usually means a stale cached token - refresh once and retry.
-            if (!result.Success && result.ErrorMessage != null &&
-                (result.ErrorMessage.Contains("401") ||
-                 result.ErrorMessage.IndexOf("Unauthorized", StringComparison.OrdinalIgnoreCase) >= 0))
-            {
-                SandboxAuth.InvalidateToken();
-                result = Execute(pan, aadhaar, true);
-            }
-        }
-        catch (Exception ex)
-        {
-            result.Success = false;
-            result.ErrorMessage = ex.Message;
-        }
+        //try
+        //{
+        //    result = Execute(pan, aadhaar, false);
 
-        return result;
+        //    // 401 usually means a stale cached token - refresh once and retry.
+        //    if (!result.Success && result.ErrorMessage != null &&
+        //        (result.ErrorMessage.Contains("401") ||
+        //         result.ErrorMessage.IndexOf("Unauthorized", StringComparison.OrdinalIgnoreCase) >= 0))
+        //    {
+        //        SandboxAuth.InvalidateToken();
+        //        result = Execute(pan, aadhaar, true);
+        //    }
+        //}
+        //catch (Exception ex)
+        //{
+        //    result.Success = false;
+        //    result.ErrorMessage = ex.Message;
+        //}
+
+        //return result;
     }
 
     private static string BuildPayload(string pan, string aadhaar, JavaScriptSerializer js)

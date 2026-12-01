@@ -54,27 +54,33 @@ public static class SandboxPanVerify
             result.ErrorMessage = "Name is required for PAN verification.";
             return result;
         }
-        if (SandboxAuth.SimulateMode)
-            return Simulate(panNumber, nameAsPerPan, dateOfBirth);
+        // ===== PAN API BAND (manual KYC) =====
+        // Live Sandbox call comment kiya hai. Bina API ke "valid" result banta hai
+        // (naam/DOB wahi jo member ne bhara), taaki page ka flow same chale.
+        // Wapas API chalani ho to neeche wala block uncomment karo aur ye return hatao.
+        return Simulate(panNumber, nameAsPerPan, dateOfBirth);
 
-        try
-        {
-            result = Execute(panNumber, nameAsPerPan, dateOfBirth, false);
+        //if (SandboxAuth.SimulateMode)
+        //    return Simulate(panNumber, nameAsPerPan, dateOfBirth);
 
-            // 401/403 usually means a stale cached token - refresh once and retry.
-            if (!result.Success && result.ErrorMessage != null &&
-                (result.ErrorMessage.Contains("401") ||
-                 result.ErrorMessage.IndexOf("Unauthorized", StringComparison.OrdinalIgnoreCase) >= 0))
-            {
-                SandboxAuth.InvalidateToken();
-                result = Execute(panNumber, nameAsPerPan, dateOfBirth, true);
-            }
-        }
-        catch (Exception ex)
-        {
-            result.Success = false;
-            result.ErrorMessage = ex.Message;
-        }
+        //try
+        //{
+        //    result = Execute(panNumber, nameAsPerPan, dateOfBirth, false);
+
+        //    // 401/403 usually means a stale cached token - refresh once and retry.
+        //    if (!result.Success && result.ErrorMessage != null &&
+        //        (result.ErrorMessage.Contains("401") ||
+        //         result.ErrorMessage.IndexOf("Unauthorized", StringComparison.OrdinalIgnoreCase) >= 0))
+        //    {
+        //        SandboxAuth.InvalidateToken();
+        //        result = Execute(panNumber, nameAsPerPan, dateOfBirth, true);
+        //    }
+        //}
+        //catch (Exception ex)
+        //{
+        //    result.Success = false;
+        //    result.ErrorMessage = ex.Message;
+        //}
         //try
         //{
         //    result = Execute(panNumber, nameAsPerPan, dateOfBirth, false);

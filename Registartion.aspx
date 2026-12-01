@@ -2030,9 +2030,11 @@
                                 <p class="rw-eyebrow">Step 3 of 4 &middot; Optional</p>
                                 <h3 class="rw-title">Aadhaar &amp; Address KYC</h3>
                                 <p class="rw-sub">
-                                    Verify your Aadhaar with DigiLocker. Your address is fetched straight from your
+                                    <%--Verify your Aadhaar with DigiLocker. Your address is fetched straight from your
                                     e-Aadhaar (UIDAI), so there is nothing to type or upload. If you verified your PAN,
-                                    the name on your Aadhaar must match the name on your PAN.
+                                    the name on your Aadhaar must match the name on your PAN.--%>
+                                    Aadhaar &amp; Address KYC is completed after login (Address KYC page), where you
+                                    enter your address and upload Aadhaar images. Press Continue to move on.
                                 </p>
                             </div>
 
