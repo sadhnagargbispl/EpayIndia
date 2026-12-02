@@ -73,7 +73,7 @@ public static class PanAadhaarLinkCheck
             // when this number is reused for the OTP.
             if (!SandboxAadhaarVerify.IsValidAadhaarFormat(aadhaar))
                 return Fail(formNo, pan, aadhaar, consent, "Invalid Aadhaar format or checksum",
-                            "Please enter a valid 12-digit Aadhaar number.");
+                            "This Aadhaar number is not valid. Please check it and enter it again.");
 
             if (!consent)
                 return Fail(formNo, pan, aadhaar, consent, "Consent not given",
