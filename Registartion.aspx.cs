@@ -1141,6 +1141,12 @@ public partial class Registration : System.Web.UI.Page
                 : ManualAddressEntered
                     ? ClearInject(TxtAAdhar1.Text + TxtAadhar2.Text + TxtAadhar3.Text)
                     : "";
+            // Joining layout: AadharNo / AadharNo2 / AAdharNo3, 4-4-4 digit (pura 12 ek column me
+            // dalne par "String or binary data would be truncated" aata tha).
+            bool hasAadhaar = aadhaarFull.Length == 12;
+            string aadhaarA1 = hasAadhaar ? aadhaarFull.Substring(0, 4) : "";
+            string aadhaarA2 = hasAadhaar ? aadhaarFull.Substring(4, 4) : "";
+            string aadhaarA3 = hasAadhaar ? aadhaarFull.Substring(8, 4) : "";
             string hostIp = Context.Request.UserHostAddress; // Retrieve and assign IP address
             string HostIp = Context.Request.UserHostAddress.ToString();
             int DistrictCode, CityCode, VillageCode;
@@ -1385,7 +1391,7 @@ public partial class Registration : System.Web.UI.Page
                    "MemFirstName, MemLastName, MemRelation, MemFName, MemDOB, MemGender, MemOccupation, NomineeName, Address1, Address2, Post, " +
                    "Tehsil, City, District, StateCode, CountryId, PinCode, PhN1, Fax, Mobl, MarrgDate, Passw, Doj, Relation, PanNo, " +
                    "BankID, MICRCode, BranchName, EMail, BV, UpGrdSessId, E_MainPassw, EPassw, ActiveStatus, billNo, RP, HostIp, " +
-                   "PID, Paymode, ChDDNo, ChDDBankID, ChDDBank, ChddDate, ChDDBranch, IsPanCard, AadharNo, Fld5, walletaddress, usercode) " +
+                   "PID, Paymode, ChDDNo, ChDDBankID, ChDDBank, ChddDate, ChDDBranch, IsPanCard, AadharNo, AadharNo2, AAdharNo3, Fld5, walletaddress, usercode) " +
                    "VALUES (" + Convert.ToInt32(Session["SessID"]) + ", '0', 0, 0, " + Convert.ToInt32(Session["Kitid"]) + ", " +
                    Convert.ToInt32(Session["Uplnr"]) + ", 0, '" + iLeg + "', 0, " + Convert.ToInt32(Session["Refral"]) + ", '" + ClearInject(txtFrstNm.Text.ToUpper()) + "', " +
                    "'', '" + CmbType.SelectedValue + "', '" + ClearInject(txtFNm.Text.ToUpper()) + "', '" + strDOB + "', '" + cGender + "', '', " +
@@ -1397,7 +1403,7 @@ public partial class Registration : System.Web.UI.Page
                    Convert.ToInt32(Session["Bv"]) + ", 0, '" + ClearInject(TxtPasswd.Text) + "', '" + ClearInject(TxtPasswd.Text) + "', '" + Session["JoinStatus"] + "', " +
                    "'" + InVoiceNo + "', '" + Session["RP"] + "', '" + HostIp + "', " + Convert.ToInt32(DdlPaymode.SelectedValue) + ", " +
                    "'" + (DdlPaymode.SelectedItem.Text.ToUpper()) + "', '" + ClearInject(TxtDDNo.Text) + "', '0', '" + ClearInject(TxtIssueBank.Text.ToUpper()) + "', " +
-                   "'" + (TxtDDDate.Text) + "', '" + ClearInject(TxtIssueBranch.Text) + "', '" + IsPanCard + "', '" + ClearInject(aadhaarFull) + "', " +
+                   "'" + (TxtDDDate.Text) + "', '" + ClearInject(TxtIssueBranch.Text) + "', '" + IsPanCard + "', '" + aadhaarA1 + "', '" + aadhaarA2 + "', '" + aadhaarA3 + "', " +
                    "'" + Session["TransIDJoin"] + "', '" + ClearInject(TxtWalletaddress.Text) + "', '" + ddlMobileNAme.Text + "')";
 
                         int isOk = 0;
@@ -1480,13 +1486,14 @@ public partial class Registration : System.Web.UI.Page
             {
                 CmdSave.Enabled = true;
                 chkterms.Checked = false;
-                string scrname = "<SCRIPT language='javascript'>alert('" + e.Message + "');</SCRIPT>";
-                ScriptManager.RegisterClientScriptBlock(this.Page, this.GetType(), "alert", "alert('" + e.Message + "');", true);
+                // Asli error dikhana zaroori hai: pehle message escape nahi hota tha, to quote /
+                // new line wale SQL error par alert toot jata tha aur sirf "Try later." dikhta tha.
+                Alert("Joining failed: " + e.Message);
 
                 string path = HttpContext.Current.Request.Url.AbsoluteUri;
                 string text = path + ": " + DateTime.Now.ToString("dd-MMM-yyyy hh:mm:ss:fff") + Environment.NewLine;
-                ObjDAL.WriteToFile(text + e.Message);
-                Response.Write("Try later.");
+                ObjDAL.WriteToFile(text + e.ToString());
+                ShowStep(4);
                 return;
             }
 
