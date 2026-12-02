@@ -2024,12 +2024,6 @@ public partial class Registration : System.Web.UI.Page
         txtPanDob.Enabled = !panDone;
         chkPanConsent.Enabled = !panDone;
         txtPanAadhaar.Enabled = !panDone;
-        btnPanCheckLink.Visible = !panDone;
-
-        // Lets the page restore the "linked" state after a postback. Empty once the
-        // PAN is verified, so the link message never shows on a closed step.
-        hfPanLinkedPan.Value = !panDone && Session[SessLinkedPan] != null
-            ? Session[SessLinkedPan].ToString() : "";
 
         litPanFootNote.Text = panDone
             ? "This PAN is already verified. <b>Next</b> moves on without another check. "
@@ -2620,13 +2614,16 @@ public partial class Registration : System.Web.UI.Page
                 return;
             }
 
-            // The link check must have passed for this exact PAN in this session.
-            string linkedPan = Session[SessLinkedPan] == null ? null : Session[SessLinkedPan].ToString();
-            if (!string.Equals(linkedPan, pan, StringComparison.Ordinal))
+            // PAN-Aadhaar link check ab yahin Verify par chalta hai ("Check PAN-Aadhaar Link"
+            // button hata diya). Same checks: Aadhaar format, PAN/Aadhaar duplicate, link API;
+            // success par SessLinkedPan / SessLinkedAadhaar set hote hain (step 3 aur save ke liye).
+            bool panAlreadyVerified = Session[SessPanVerified] != null && Session[SessPanVerified].ToString() == "Y";
+            var link = PanAadhaarLinkCheck.Run(0, pan, txtPanAadhaar.Text, true,
+                                               p => IsPanFreeCore(constr, p), panAlreadyVerified,
+                                               SessLinkedPan, SessLinkedAadhaar);
+            if (!link.linked)
             {
-                LogPanAttempt("AADHAAR_LINK", "FAILED", "PAN-Aadhaar link not confirmed for this PAN",
-                              pan, nameAsPerPan, dobForApi);
-                Alert("Please check your PAN-Aadhaar link first. PAN can be verified only after it is linked with Aadhaar.");
+                Alert(link.msg);
                 return;
             }
 

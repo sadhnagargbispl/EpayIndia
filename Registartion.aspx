@@ -1125,10 +1125,10 @@
         var PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
         var AADHAAR_REGEX = /^[2-9][0-9]{11}$/;
 
-        // Verify & Continue unlocks only when both hold. The server re-checks both;
-        // these flags only keep the member from making a paid call that would fail.
+        // Verify & Continue unlocks once the PAN passes the duplicate check. The
+        // PAN-Aadhaar link is checked on the server when Verify & Continue is pressed
+        // (the separate "Check PAN-Aadhaar Link" button was removed).
         var panDupOk = false;   // PAN passed (or could not run) the duplicate check
-        var linkedPan = '';     // PAN the server confirmed as linked with Aadhaar
 
         // ---------------------------------------------------------------
         // jQuery-free helpers (jQuery is not guaranteed on this page)
@@ -1193,7 +1193,7 @@
 
         function refreshPanNext() {
             var btn = document.getElementById('<%=btnPanNext.ClientID%>');
-            if (btn) btn.disabled = !(panDupOk && linkedPan !== '' && linkedPan === currentPan());
+            if (btn) btn.disabled = !panDupOk;
         }
 
         // Kept under its old name: the duplicate check reports through it.
@@ -1202,11 +1202,9 @@
             refreshPanNext();
         }
 
-        // Any edit to the PAN or Aadhaar makes the earlier link result stale.
+        // Any edit to the PAN or Aadhaar clears an old link message.
         function resetLink() {
-            linkedPan = '';
             setLinkMsg('');
-            refreshPanNext();
         }
 
         var COULD_NOT_VERIFY = "<span class='rw-inline-note' style='color:#b45309'>Could not verify right now. It will be re-checked when you continue.</span>";
@@ -1279,8 +1277,8 @@
                 alert('Please give consent to verify your PAN details.');
                 return false;
             }
-            if (linkedPan !== pan) {
-                alert('Please check your PAN-Aadhaar link first.');
+            if (!AADHAAR_REGEX.test(currentLinkAadhaar())) {
+                alert('Please enter a valid 12-digit Aadhaar number linked with your PAN.');
                 return false;
             }
 
@@ -1289,67 +1287,9 @@
             return true;
         }
 
-        function checkPanAadhaarLink(btn) {
-            var pan = currentPan();
-            var aadhaar = currentLinkAadhaar();
-            var consent = document.getElementById('<%=chkPanConsent.ClientID%>');
-
-            if (!PAN_REGEX.test(pan)) {
-                alert('Invalid PAN format. Example: ABCDE1234F');
-                return;
-            }
-            if (!AADHAAR_REGEX.test(aadhaar)) {
-                alert('Please enter a valid 12-digit Aadhaar number.');
-                return;
-            }
-            if (consent && !consent.checked) {
-                alert('Please give consent to verify your PAN details.');
-                return;
-            }
-
-            linkedPan = '';
-            refreshPanNext();
-
-            var oldText = btn.value;
-            btn.disabled = true;
-            btn.value = 'Checking...';
-            setLinkMsg("<span class='rw-inline-note' style='color:#6b7a8d'>Checking...</span>");
-
-            var failMsg = 'Could not check PAN-Aadhaar link. Please try again.';
-
-            postPageMethod('CheckPanAadhaarLinkReg', { pan: pan, aadhaar: aadhaar, consent: true }, 15000)
-                .then(function (response) {
-                    var r = response.d || {};
-                    // The member may have edited either box while the check ran;
-                    // the result then belongs to values no longer on screen.
-                    if (pan !== currentPan() || aadhaar !== currentLinkAadhaar()) {
-                        setLinkMsg('');
-                    } else if (r.linked) {
-                        linkedPan = pan;
-                        setLinkMsg("<span class='rw-inline-note' style='color:#16a34a'>&#10003; " + esc(r.msg) + "</span>");
-                    } else {
-                        var msg = r.msg || failMsg;
-                        setLinkMsg("<span class='rw-inline-note' style='color:#dc2626'>" + esc(msg) + "</span>");
-                        alert(msg);
-                    }
-                })
-                .catch(function (err) {
-                    console.error('CheckPanAadhaarLinkReg failed:', err);
-                    setLinkMsg("<span class='rw-inline-note' style='color:#dc2626'>" + esc(failMsg) + "</span>");
-                    alert(failMsg);
-                })
-                .then(function () {
-                    // runs on both success and failure (replaces jQuery "complete")
-                    btn.disabled = false;
-                    btn.value = oldText;
-                    refreshPanNext();
-                });
-        }
-
         document.addEventListener('DOMContentLoaded', function () {
             var panBox = document.getElementById('<%=txtPanCard.ClientID%>');
             var aadhaarBox = document.getElementById('<%=txtPanAadhaar.ClientID%>');
-            var hf = document.getElementById('<%=hfPanLinkedPan.ClientID%>');
 
             // Step 2 is not on screen: nothing to wire up.
             if (!panBox) return;
@@ -1360,16 +1300,6 @@
                 if (digits !== this.value) this.value = digits;
                 resetLink();
             });
-
-            // Restores the "linked" state after a postback, e.g. a failed verify.
-            var saved = hf ? hf.value : '';
-            if (saved !== '' && saved === currentPan()) {
-                linkedPan = saved;
-                setLinkMsg("<span class='rw-inline-note' style='color:#16a34a'>&#10003; PAN is linked with Aadhaar. You can now verify your PAN.</span>");
-            } else {
-                linkedPan = '';
-                setLinkMsg('');
-            }
 
             refreshPanNext();
             if (!panBox.disabled && currentPan() !== '') checkPanDuplicate();
@@ -1960,18 +1890,11 @@
                                         <asp:TextBox ID="txtPanAadhaar" runat="server" CssClass="form-control"
                                             MaxLength="12" inputmode="numeric" autocomplete="off" Style="letter-spacing: .08em;"
                                             placeholder="12-digit Aadhaar number"></asp:TextBox>
-                                        <small class="rw-hint">Your PAN can be verified only after it is confirmed as linked with this Aadhaar.</small>
-                                    </div>
-
-                                    <div class="col-md-5 d-flex align-items-end">
-                                        <asp:Button ID="btnPanCheckLink" runat="server" Text="Check PAN-Aadhaar Link"
-                                            CssClass="btn btn-rw-ghost" UseSubmitBehavior="false" CausesValidation="false"
-                                            OnClientClick="checkPanAadhaarLink(this); return false;" />
+                                        <small class="rw-hint">The PAN-Aadhaar link is checked when you press Verify &amp; Continue.</small>
                                     </div>
 
                                     <div class="col-12">
                                         <span id="lblLinkMsg"></span>
-                                        <asp:HiddenField ID="hfPanLinkedPan" runat="server" />
                                     </div>
                                 </div>
 
