@@ -79,7 +79,9 @@ public static class SandboxAadhaarVerify
     {
         if (string.IsNullOrEmpty(aadhaar)) return false;
         string a = Clean(aadhaar);
-        return AadhaarRegex.IsMatch(a) && VerhoeffCheck(a);
+        // Manual KYC: sirf 12 digit zaroori. Purana rule (first digit 2-9 + Verhoeff)
+        // wapas chahiye to: return AadhaarRegex.IsMatch(a) && VerhoeffCheck(a);
+        return Regex.IsMatch(a, "^[0-9]{12}$");
     }
 
     public static string Clean(string aadhaar)

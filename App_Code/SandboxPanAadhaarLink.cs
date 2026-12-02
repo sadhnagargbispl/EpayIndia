@@ -43,9 +43,9 @@ public static class SandboxPanAadhaarLink
             return result;
         }
 
-        if (!AadhaarRegex.IsMatch(aadhaar))
+        if (!SandboxAadhaarVerify.IsValidAadhaarFormat(aadhaar))
         {
-            result.ErrorMessage = "Invalid Aadhaar number.";
+            result.ErrorMessage = "Aadhaar number must be exactly 12 digits.";
             return result;
         }
 
