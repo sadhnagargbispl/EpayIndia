@@ -1965,8 +1965,8 @@
                                     <%--Verify your Aadhaar with DigiLocker. Your address is fetched straight from your
                                     e-Aadhaar (UIDAI), so there is nothing to type or upload. If you verified your PAN,
                                     the name on your Aadhaar must match the name on your PAN.--%>
-                                    Aadhaar &amp; Address KYC is completed after login (Address KYC page), where you
-                                    enter your address and upload Aadhaar images. Press Continue to move on.
+                                    Enter your Aadhaar number and address as printed on your Aadhaar card. Your KYC is
+                                    verified by admin after you upload Aadhaar images from the Address KYC page after login.
                                 </p>
                             </div>
 
@@ -1979,13 +1979,14 @@
                                             <asp:TextBox ID="txtAadhaarNo" runat="server" CssClass="form-control"
                                                 MaxLength="12" onkeyup="onlyDigits(this)" Style="letter-spacing: .08em;"
                                                 placeholder="12-digit Aadhaar number"></asp:TextBox>
-                                            <small class="rw-hint">You will be redirected to DigiLocker to sign in and give consent. Use the DigiLocker account of this Aadhaar and tick the Aadhaar Card document. Your details here will be kept.</small>
+                                            <%--<small class="rw-hint">You will be redirected to DigiLocker to sign in and give consent. Use the DigiLocker account of this Aadhaar and tick the Aadhaar Card document. Your details here will be kept.</small>--%>
+                                            <small class="rw-hint">12-digit Aadhaar number.</small>
                                             <asp:Label ID="lblAadhaarLinkedNote" runat="server" Visible="false" CssClass="rw-hint"
                                                 Style="display: block; color: #15803d;"
                                                 Text="This is the Aadhaar linked with your PAN."></asp:Label>
                                         </div>
 
-                                        <div class="col-12">
+                                        <div class="col-12" id="divAadhaarConsentRow" runat="server">
                                             <div class="rw-consent">
                                                 <asp:CheckBox ID="chkAadhaarConsent" runat="server" />
                                                 <label for="<%=chkAadhaarConsent.ClientID%>">
@@ -2022,22 +2023,25 @@
 
                                 <%-- Confirm the fetched address --%>
                                 <div id="divAadhaarConfirm" runat="server" visible="false">
-                                    <p class="rw-section-title">Confirm your address</p>
+                                    <p class="rw-section-title">Your address</p>
                                     <div class="row g-3">
                                         <div class="col-12">
-                                            <label class="form-label">Address</label>
-                                            <%-- Read-only on purpose: the save uses the UIDAI record, not this box. --%>
+                                            <label class="form-label">Address<span class="rw-req">*</span></label>
+                                            <%-- DigiLocker band: ReadOnly code (PaintStepButtons) me false hota hai, manual entry. --%>
                                             <asp:TextBox ID="txtRegAddress" runat="server" CssClass="form-control"
-                                                TextMode="MultiLine" Rows="3" ReadOnly="true"></asp:TextBox>
-                                            <small class="rw-hint">Fetched from DigiLocker (UIDAI) and saved exactly as returned.</small>
+                                                TextMode="MultiLine" Rows="3" ReadOnly="true" MaxLength="180"
+                                                placeholder="House no., street, locality"></asp:TextBox>
+                                            <small class="rw-hint">As printed on your Aadhaar card.</small>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">Pincode</label>
+                                            <label class="form-label">Pincode<span class="rw-req">*</span></label>
                                             <asp:TextBox ID="txtRegPincode" runat="server" CssClass="form-control"
-                                                MaxLength="6" ReadOnly="true"></asp:TextBox>
+                                                MaxLength="6" ReadOnly="true" onkeyup="onlyDigits(this)" placeholder="6-digit pincode"
+                                                AutoPostBack="true" CausesValidation="false" OnTextChanged="txtRegPincode_TextChanged"></asp:TextBox>
+                                            <small class="rw-hint">State, district and city fill automatically from the pincode.</small>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">State</label>
+                                            <label class="form-label">State<span class="rw-req">*</span></label>
                                             <asp:DropDownList ID="ddlRegState" runat="server" CssClass="form-control"
                                                 AutoPostBack="true" CausesValidation="false"
                                                 OnSelectedIndexChanged="ddlRegState_SelectedIndexChanged">

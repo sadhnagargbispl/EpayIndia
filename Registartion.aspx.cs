@@ -1138,7 +1138,9 @@ public partial class Registration : System.Web.UI.Page
             IsPanCard = IsPanStepVerified ? 'Y' : 'N';   // set by step 2
             string aadhaarFull = (IsAadhaarStepVerified && Session[SessAadhaarNo] != null)
                 ? ClearInject(Session[SessAadhaarNo].ToString())
-                : "";
+                : ManualAddressEntered
+                    ? ClearInject(TxtAAdhar1.Text + TxtAadhar2.Text + TxtAadhar3.Text)
+                    : "";
             string hostIp = Context.Request.UserHostAddress; // Retrieve and assign IP address
             string HostIp = Context.Request.UserHostAddress.ToString();
             int DistrictCode, CityCode, VillageCode;
@@ -1918,6 +1920,13 @@ public partial class Registration : System.Web.UI.Page
         set { ViewState["RegAadhaarSkipped"] = value; }
     }
 
+    // Step 3 me Aadhaar + address haath se bhara gaya (DigiLocker band). Admin verify karega.
+    private bool ManualAddressEntered
+    {
+        get { return ViewState["RegManualAddr"] != null && (bool)ViewState["RegManualAddr"]; }
+        set { ViewState["RegManualAddr"] = value; }
+    }
+
     private bool IsPanStepVerified
     {
         get { return Session[SessPanVerified] != null && Session[SessPanVerified].ToString() == "Y"; }
@@ -1955,6 +1964,7 @@ public partial class Registration : System.Web.UI.Page
 
         PanSkipped = false;
         AadhaarSkipped = false;
+        ManualAddressEntered = false;
         CurrentStep = 1;
     }
 
@@ -2057,6 +2067,18 @@ public partial class Registration : System.Web.UI.Page
         // Registration me Aadhaar verify nahi hota; login ke baad Address KYC me hota hai.
         btnSendOtpReg.Visible = false;
         divAadhaarOtp.Visible = false;
+
+        // Manual entry: address fields hamesha dikhte hain aur editable hain.
+        if (!aadhaarDone)
+        {
+            divAadhaarEntry.Visible = true;
+            divAadhaarConfirm.Visible = true;
+            divAadhaarConsentRow.Visible = false;
+            txtRegAddress.ReadOnly = false;
+            txtRegPincode.ReadOnly = false;
+            litAadhaarFootNote.Text = "<b>Skip</b> requires nothing. <b>Continue</b> needs your Aadhaar and full address. "
+                + "Your KYC will be verified by admin.";
+        }
     }
 
     /// <summary>
@@ -2072,7 +2094,7 @@ public partial class Registration : System.Web.UI.Page
                 return "Verified online with the Income Tax Department. Skipping is fine, "
                      + "but payouts carry 20% TDS until a PAN is verified.";
             case 3:
-                return "Your address comes straight from DigiLocker (UIDAI) once you give consent there.";
+                return "Enter your address as printed on your Aadhaar. Admin verifies it after you upload documents.";
             case 4:
                 return "Your member ID and password are e-mailed the moment you submit. "
                      + "Bank KYC is completed later, after login.";
@@ -2766,6 +2788,7 @@ public partial class Registration : System.Web.UI.Page
             ddlRegState.DataValueField = "StateCode";
             ddlRegState.DataTextField = "StateName";
             ddlRegState.DataBind();
+            ddlRegState.Items.Insert(0, new System.Web.UI.WebControls.ListItem("-- Select State --", "0"));
         }
         catch { }
     }
@@ -3155,6 +3178,12 @@ public partial class Registration : System.Web.UI.Page
         Session[SessAadhaarVerified] = null;
         Session[SessAadhaarRecord] = null;
         AadhaarSkipped = true;
+        ManualAddressEntered = false;
+        txtAddLn1.Text = "";
+        txtPinCode.Text = "";
+        ddlDistrict.Text = "";
+        ddlTehsil.Text = "";
+        StateCode.Value = "";
 
         TxtAAdhar1.Text = "";
         TxtAadhar2.Text = "";
@@ -3166,17 +3195,77 @@ public partial class Registration : System.Web.UI.Page
         ShowStep(4);
     }
 
+    /// <summary>
+    /// Step 3 manual: Aadhaar, address, pincode, state, district, city sab zaroori.
+    /// Values joining insert wale fields me copy hoti hain; KYC 'N' save hoti hai.
+    /// </summary>
+    private void ContinueWithManualAddress()
+    {
+        string aadhaar = LockedAadhaar ?? SandboxAadhaarVerify.Clean(txtAadhaarNo.Text);
+        string address = txtRegAddress.Text.Trim();
+        string pin = txtRegPincode.Text.Trim();
+        string state = ddlRegState.SelectedValue;
+        string district = txtRegDistrict.Text.Trim();
+        string city = txtRegCity.Text.Trim();
+
+        string err = null;
+        if (!SandboxAadhaarVerify.IsValidAadhaarFormat(aadhaar)) err = "Please enter your 12-digit Aadhaar number.";
+        else if (address.Length < 5) err = "Please enter your address.";
+        else if (!System.Text.RegularExpressions.Regex.IsMatch(pin, "^[0-9]{6}$")) err = "Please enter a valid 6-digit pincode.";
+        else if (string.IsNullOrEmpty(state) || state == "0") err = "Please select your state.";
+        else if (district.Length == 0) err = "Please enter your district.";
+        else if (city.Length == 0) err = "Please enter your city.";
+
+        if (err == null)
+        {
+            string logReason;
+            err = AadhaarDuplicateError(aadhaar, out logReason);
+            if (err != null) LogAadhaarAttempt("DUPLICATE", "FAILED", logReason, aadhaar);
+        }
+
+        if (err != null)
+        {
+            Alert(err);
+            ShowStep(3);
+            return;
+        }
+
+        TxtAAdhar1.Text = aadhaar.Substring(0, 4);
+        TxtAadhar2.Text = aadhaar.Substring(4, 4);
+        TxtAadhar3.Text = aadhaar.Substring(8, 4);
+
+        txtAddLn1.Text = Trunc(address.ToUpper(), 180);
+        txtPinCode.Text = pin;
+        ddlDistrict.Text = Trunc(district.ToUpper(), 180);
+        ddlTehsil.Text = Trunc(city.ToUpper(), 180);
+        txtStateName.Text = ddlRegState.SelectedItem == null ? "" : ddlRegState.SelectedItem.Text;
+        StateCode.Value = state;
+
+        ManualAddressEntered = true;
+        AadhaarSkipped = false;
+
+        FillSummary();
+        ShowStep(4);
+    }
+
+    /// <summary>Pincode bharte hi state / district / city master se bhar deta hai.</summary>
+    protected void txtRegPincode_TextChanged(object sender, EventArgs e)
+    {
+        string pin = txtRegPincode.Text.Trim();
+        if (System.Text.RegularExpressions.Regex.IsMatch(pin, "^[0-9]{6}$"))
+            ResolveByPincode(pin);
+        ShowStep(3);
+    }
+
     protected void btnAadhaarNext_Click(object sender, EventArgs e)
     {
         try
         {
             if (!IsAadhaarStepVerified)
             {
-                //Alert("Please verify your Aadhaar with DigiLocker before continuing, or press Skip.");
-                //ShowStep(3);
-                // DigiLocker API band hai: bina verify ke Continue = Skip
-                // (Aadhaar/address KYC login ke baad Address KYC page par).
-                btnAadhaarSkip_Click(sender, e);
+                // DigiLocker API band hai: Aadhaar + address haath se bharte hain,
+                // save 'N' (pending) - admin verify karega.
+                ContinueWithManualAddress();
                 return;
             }
 
@@ -3841,9 +3930,12 @@ public partial class Registration : System.Web.UI.Page
         const string pillOk = "<span class='rw-pill rw-pill-ok'><i class='fas fa-check-circle'></i>Verified</span>";
         const string pillSkip = "<span class='rw-pill rw-pill-skip'><i class='fas fa-minus-circle'></i>Skipped</span>";
         const string noteOpen = "<div class='rw-hint' style='margin-top:6px'>";
+        // Verification admin karega: joining par sirf "Submitted" (pending).
+        const string pillPending = "<span class='rw-pill rw-pill-skip'><i class='fas fa-clock'></i>Submitted</span>";
 
         if (IsPanStepVerified)
-            lblSumPan.Text = pillOk + noteOpen + Server.HtmlEncode(Session[SessPanNo].ToString()) + "</div>";
+            lblSumPan.Text = pillPending + noteOpen + Server.HtmlEncode(Session[SessPanNo].ToString()) +
+                             "<br />Pending admin verification.</div>";
         else
             lblSumPan.Text = pillSkip + noteOpen +
                              "20% TDS will apply on payout until your PAN is verified.</div>";
@@ -3851,9 +3943,18 @@ public partial class Registration : System.Web.UI.Page
         if (IsAadhaarStepVerified)
         {
             var v = (AadhaarVerifyResult)Session[SessAadhaarRecord];
-            lblSumAadhaar.Text = pillOk + noteOpen +
+            lblSumAadhaar.Text = pillPending + noteOpen +
                                  Server.HtmlEncode(Session[SessAadhaarNo].ToString()) +
-                                 "<br />" + Server.HtmlEncode(v.FullAddress ?? "") + "</div>";
+                                 "<br />" + Server.HtmlEncode(v.FullAddress ?? "") +
+                                 "<br />Pending admin verification.</div>";
+        }
+        else if (ManualAddressEntered)
+        {
+            lblSumAadhaar.Text = pillPending + noteOpen +
+                                 Server.HtmlEncode(TxtAAdhar1.Text + TxtAadhar2.Text + TxtAadhar3.Text) +
+                                 "<br />" + Server.HtmlEncode(txtAddLn1.Text + ", " + ddlTehsil.Text + ", " +
+                                     ddlDistrict.Text + ", " + txtStateName.Text + " - " + txtPinCode.Text) +
+                                 "<br />Pending admin verification.</div>";
         }
         else
         {
@@ -3885,21 +3986,117 @@ public partial class Registration : System.Web.UI.Page
 
         if (formNo <= 0) return;
 
+        // Verification ab admin karega: joining par PAN / Address dono 'N' (pending) save hote hain.
+        // sp_SavePanKYC yahan nahi chalta - wo IsPanVerified='Y' set karta hai aur
+        // registration bonus bhi credit karta hai; ye admin verify par hona chahiye.
         if (IsPanStepVerified)
         {
-            SavePanKycForNewMember(formNo);
+            SavePanPendingForNewMember(formNo);
 
             // Address KYC after login picks this number up, even when the Aadhaar
             // step was skipped here. Skipped automatically once Address KYC is verified.
             PanAadhaarLinkCheck.SaveLinkedAadhaar(formNo, LockedAadhaar);
         }
         if (IsAadhaarStepVerified) SaveAddressKycForNewMember(formNo);
+        else if (ManualAddressEntered) SaveManualAddressForNewMember(formNo);
 
         // Consumed. Clearing prevents a stale session from re-saving these against
         // a second joining done from the same browser.
         ResetKycState();
     }
 
+    /// <summary>
+    /// PAN joining par sirf "submitted" save hota hai: KycVerify.IsPanVerified = 'N'.
+    /// Admin verify karega (wahi bonus bhi tab credit hoga). PAN number member insert
+    /// (txtPanNo) se m_MemberMaster me pehle hi aa chuka hai.
+    /// </summary>
+    private void SavePanPendingForNewMember(long formNo)
+    {
+        string pan = Session[SessPanNo] == null ? "" : Session[SessPanNo].ToString();
+        string name = Session[SessPanName] == null ? "" : Session[SessPanName].ToString();
+        string dobText = Session[SessPanDobText] == null ? "" : Session[SessPanDobText].ToString();
+
+        try
+        {
+            const string sql = @"
+                UPDATE dbo.m_MemberMaster SET Panno = @Pan WHERE Formno = @FormNo AND ISNULL(Panno,'') = '';
+                UPDATE dbo.KycVerify
+                SET IsPanVerified = 'N',
+                    PanRemarks    = 'Submitted at joining - pending admin verify',
+                    PANImgDate    = GETDATE()
+                WHERE Formno = @FormNo AND ISNULL(IsPanVerified,'N') <> 'Y';
+                INSERT INTO dbo.UserHistory (UserId, UserName, PageName, Activity, ModifiedFlds, RecTimeStamp, MemberId)
+                VALUES (0, @Name, 'PAN KYC', 'PAN submitted at joining (pending admin verification)',
+                        'PAN: ' + @Pan + ' | DOB: ' + @Dob, GETDATE(), @FormNo);";
+
+            using (SqlConnection con = new SqlConnection(constr))
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            {
+                cmd.CommandTimeout = 60;
+                cmd.Parameters.Add("@FormNo", SqlDbType.Decimal).Value = formNo;
+                cmd.Parameters.Add("@Pan", SqlDbType.VarChar, 20).Value = pan;
+                cmd.Parameters.Add("@Name", SqlDbType.VarChar, 180).Value = name;
+                cmd.Parameters.Add("@Dob", SqlDbType.VarChar, 20).Value = dobText;
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogPanAttempt("SAVE", "FAILED", "Post-joining PAN (pending) save failed: " + ex.Message, pan, name, dobText);
+        }
+    }
+
+    /// <summary>
+    /// Step 3 me haath se bhara address: sp_SaveAddressKYC ko @IsVerified = 'N' ke saath,
+    /// to KycVerify.IsAddrssVerified = 'N' ("Pending verification") - admin verify karega.
+    /// </summary>
+    private void SaveManualAddressForNewMember(long formNo)
+    {
+        string aadhaar = SandboxAadhaarVerify.Clean(TxtAAdhar1.Text + TxtAadhar2.Text + TxtAadhar3.Text);
+
+        try
+        {
+            string memName = txtFrstNm.Text.Trim().ToUpper();
+            string remark = "Address entered at joining by " + memName + " on " + DateTime.Now +
+                            " | Aadhaar: " + SandboxAadhaarVerify.MaskAadhaar(aadhaar) +
+                            " | Pincode: " + txtPinCode.Text.Trim() + " | Pending admin verification";
+
+            using (SqlConnection con = new SqlConnection(constr))
+            using (SqlCommand cmd = new SqlCommand("sp_SaveAddressKYC", con))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.CommandTimeout = 60;
+
+                cmd.Parameters.AddWithValue("@FormNo", formNo);
+                cmd.Parameters.AddWithValue("@MemName", memName);
+                cmd.Parameters.AddWithValue("@Remark", remark);
+                cmd.Parameters.AddWithValue("@Address1", Trunc(txtAddLn1.Text.Trim().ToUpper(), 180));
+                cmd.Parameters.AddWithValue("@Tehsil", "");
+                cmd.Parameters.AddWithValue("@City", Trunc(ddlTehsil.Text.Trim().ToUpper(), 180));
+                cmd.Parameters.AddWithValue("@District", Trunc(ddlDistrict.Text.Trim().ToUpper(), 180));
+                cmd.Parameters.AddWithValue("@StateCode", StateCode.Value ?? "");
+                cmd.Parameters.AddWithValue("@Pincode", txtPinCode.Text.Trim());
+                cmd.Parameters.AddWithValue("@AreaCode", "0");
+                cmd.Parameters.AddWithValue("@CityCode", string.IsNullOrEmpty(HCityCode.Value) ? "0" : HCityCode.Value);
+                cmd.Parameters.AddWithValue("@DistrictCode", string.IsNullOrEmpty(HDistrictCode.Value) ? "0" : HDistrictCode.Value);
+                cmd.Parameters.AddWithValue("@Idtype", GetAadhaarIdType());
+                cmd.Parameters.AddWithValue("@IdProofNo", aadhaar);
+                cmd.Parameters.AddWithValue("@IsVerified", "N");
+
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+
+            PanAadhaarLinkCheck.SaveMemberAadhaar(formNo, aadhaar);
+        }
+        catch (Exception ex)
+        {
+            LogAadhaarAttempt("SAVE", "FAILED", "Post-joining manual address save failed: " + ex.Message, aadhaar);
+        }
+    }
+
+    // Purana: PAN ko 'Y' (verified) + registration bonus. Ab joining par use nahi hota.
     private void SavePanKycForNewMember(long formNo)
     {
         try
@@ -3991,7 +4188,7 @@ public partial class Registration : System.Web.UI.Page
                 cmd.Parameters.AddWithValue("@AadhaarDob", (object)v.Dob ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@AadhaarGender", (object)v.Gender ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@ApiTxnId", (object)v.TransactionId ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@IsVerified", "Y");
+                cmd.Parameters.AddWithValue("@IsVerified", "N");   // admin verify karega
 
                 con.Open();
                 cmd.ExecuteNonQuery();
