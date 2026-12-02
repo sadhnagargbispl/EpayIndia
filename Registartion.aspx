@@ -1186,24 +1186,11 @@
             return box ? box.value.trim().toUpperCase() : '';
         }
 
-        // Verhoeff checksum: Aadhaar ka last digit baaki 11 digits se banta hai.
-        // Server (SandboxAadhaarVerify.IsValidAadhaarFormat) bhi yahi check karta hai.
-        var VH_D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],
-                    [5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
-        var VH_P = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],
-                    [9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
-        function verhoeffOk(num) {
-            var c = 0, digits = num.split('').reverse();
-            for (var i = 0; i < digits.length; i++) c = VH_D[c][VH_P[i % 8][+digits[i]]];
-            return c === 0;
-        }
-
         // Returns the exact reason an Aadhaar number is rejected, or '' if it is fine.
         function aadhaarProblem(a) {
             if (a.length === 0) return 'Please enter your Aadhaar number linked with your PAN.';
+            // Sirf 12 digit zaroori hain - first digit / checksum rule hata diya.
             if (a.length !== 12) return 'Aadhaar number must be exactly 12 digits. You entered ' + a.length + '.';
-            if (!AADHAAR_REGEX.test(a)) return 'Aadhaar number cannot start with 0 or 1.';
-            if (!verhoeffOk(a)) return 'This Aadhaar number is not valid. Please check it and enter it again.';
             return '';
         }
 

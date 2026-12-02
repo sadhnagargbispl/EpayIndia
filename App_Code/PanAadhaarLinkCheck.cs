@@ -71,9 +71,10 @@ public static class PanAadhaarLinkCheck
             // Regex plus the Verhoeff checksum: a mistyped number is caught here
             // instead of costing a paid call, and Aadhaar OKYC applies the same rule
             // when this number is reused for the OTP.
-            if (!SandboxAadhaarVerify.IsValidAadhaarFormat(aadhaar))
-                return Fail(formNo, pan, aadhaar, consent, "Invalid Aadhaar format or checksum",
-                            "This Aadhaar number is not valid. Please check it and enter it again.");
+            // Sirf 12 digit check (first digit / Verhoeff checksum rule hata diya).
+            if (aadhaar.Length != 12)
+                return Fail(formNo, pan, aadhaar, consent, "Aadhaar is not 12 digits",
+                            "Aadhaar number must be exactly 12 digits.");
 
             if (!consent)
                 return Fail(formNo, pan, aadhaar, consent, "Consent not given",
